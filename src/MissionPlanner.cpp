@@ -109,12 +109,15 @@ MissionPlan planMissions(std::vector<MissionCandidate> candidates,
         if (candidate.benefit == 0 ||
             candidate.cost > budget - result.totalCost)
             continue;
+        // A subtração que calcula o saldo e a soma podem arredondar de formas diferentes.
+        const double cost = result.totalCost + candidate.cost;
+        if (cost > budget) continue;
         const double benefit = result.totalBenefit + candidate.benefit;
         if (!std::isfinite(benefit))
             throw std::overflow_error(
                 "Benefício acumulado excedeu faixa numérica");
         result.selected.push_back(candidate);
-        result.totalCost += candidate.cost;
+        result.totalCost = cost;
         result.totalBenefit = benefit;
     }
     return result;

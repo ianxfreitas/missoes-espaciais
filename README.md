@@ -42,6 +42,8 @@ Para ver cada grupo de testes, use `(cd "$build_dir" && ctest --verbose)`. O CTe
 
 O arquivo de fixture contém um pequeno conjunto didático, com um corpo sintético para testar ausência de informações. Ele não representa a coleção atual inteira da API e não é apresentado como aquisição dinâmica.
 
+A fixture `tests/fixtures/bodies-without-mars.json` foi escrita para testar a recarga sem Marte. Os custos, capacidades e atividades em `scenarios/` são exemplos didáticos definidos pelo projeto. O histórico da fixture principal registra a inclusão do arquivo junto com os testes, sem apontar a origem de cada valor físico. O provedor publica o software da API sob licença MIT. A documentação consultada não esclarece as condições de redistribuição da base servida pelo endpoint. [Licença do software](https://github.com/systeme-solaire/api-rest/blob/master/LICENSE) · [Documentação do provedor](https://api.le-systeme-solaire.net/en/)
+
 ## Configuração segura da API
 
 Obtenha um token em https://api.le-systeme-solaire.net/generatekey.html. Em Bash, a entrada abaixo não ecoa o valor nem o coloca no histórico como texto literal:
@@ -296,7 +298,7 @@ Esses pesos e coeficientes foram escolhidos como **modelo didático**, não como
 4. Pular candidatos que não cabem, continuando a verificar os seguintes.
 5. Exibir destinos, razões, custos, benefícios, orçamento restante e vagas usadas.
 
-Não há tolerância que autorize exceder o orçamento; utiliza-se double, sujeito ao arredondamento numérico normal. O orçamento deve ser finito e não negativo. Limite zero e orçamento zero geram plano vazio. IDs duplicados e custos inválidos são rejeitados pelo planejador. O limite de entrada do menu é 1.000.000 missões; na prática a coleção é muito menor.
+O guloso usa `double` e verifica o saldo e a soma que será registrada antes de aceitar cada missão. Essa segunda verificação impede que o custo total ultrapasse o orçamento se a subtração do saldo e a soma arredondarem de formas diferentes. O orçamento deve ser finito e não negativo. Limite zero e orçamento zero geram plano vazio. IDs duplicados e custos inválidos são rejeitados pelo planejador. O limite de entrada do menu é 1.000.000 missões; na prática a coleção é muito menor.
 
 ### Limitação e contraexemplo executável
 
@@ -418,6 +420,8 @@ Execute `"$build_dir/missoes" --json tests/fixtures/bodies.json`. Em `11 → 1`,
 ## Testes e validação
 
 Em **21/11/2026**, duas compilações limpas em modo Debug com GCC 16.2.1, CMake 4.3.0 e libcurl 8.21.0 passaram no CTest. Uma usou nlohmann-json 3.12.0 e a outra usou a versão mínima 3.6.0, selecionada na configuração com `-Dnlohmann_json_DIR=/caminho/para/o/diretorio/do/config`. Em cada compilação, o CTest executou uma suíte com **58 grupos aprovados**. A sessão local do menu também passou com o título atualizado.
+
+Na revisão de entrega, uma compilação limpa em modo Debug com nlohmann-json 3.12.0 passou no CTest com **60 grupos aprovados**. Os dois novos grupos cobrem o orçamento do guloso na fronteira de arredondamento e o descarte da rede quando uma recarga remove um de seus vértices. As opções 1 a 11 foram conferidas pelo menu, com dados locais e com a mensagem de chave ausente na aquisição pela API.
 
 A suíte cobre modelo, JSON, HTTP simulado, Hash, catálogo e regressões do menu. Os testes da Trie e da Árvore B verificam consultas, remoção, entradas inválidas e recarga do catálogo. A programação dinâmica é comparada com enumeração exaustiva em 308 combinações de candidatos, orçamento e limite. Os testes de rede cobrem o carregamento, caminhos inalcançáveis, ciclos de dependência, florestas de infraestrutura, reajuste de fluxo e igualdade com o corte mínimo. Os testes de Kosaraju comparam a partição obtida com a alcançabilidade mútua em todos os 512 grafos direcionados de três vértices, incluindo laços.
 

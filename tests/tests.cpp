@@ -665,6 +665,23 @@ int main() {
              check(threw, "duplicado");
          }});
     tests.push_back(
+        {"guloso respeita orçamento na fronteira de arredondamento", [] {
+             // Custos das estimativas do caso reproduzido na auditoria.
+             const std::vector<MissionCandidate> candidates = {
+                 {"a", "A", 8.6, 13.544582404275763},
+                 {"b", "B", 8.6, 16.60373104320955}};
+             const double combinedCost = candidates[0].cost + candidates[1].cost;
+             const double budget = std::nextafter(combinedCost, 0.0);
+             const auto plan = planMissions(candidates, budget, 2);
+             check(plan.totalCost <= budget && plan.selected.size() == 1 &&
+                       plan.selected.front().id == "a" &&
+                       plan.totalCost == candidates[0].cost,
+                   "soma arredondada acima do orçamento impede a segunda missão");
+             const auto exact = planMissions(candidates, combinedCost, 2);
+             check(exact.selected.size() == 2 && exact.totalCost == combinedCost,
+                   "duas missões cabem quando o orçamento é igual ao total");
+         }});
+    tests.push_back(
         {"programação dinâmica e comparação com guloso", [] {
              const std::vector<MissionCandidate> candidates = {
                  {"c", "C", 9, 5}, {"a", "A", 12, 6}, {"b", "B", 9, 5}};
@@ -1153,6 +1170,27 @@ int main() {
                        text.find("Dependências (2)\n  prepare -> relay") != std::string::npos &&
                        text.find("Encerrado.") != std::string::npos,
                    "menu mostra cada relação, seus dados e seu sentido");
+         }});
+    tests.push_back(
+        {"menu descarta rede após recarga sem um vértice", [] {
+             BodyCatalog catalog;
+             catalog.load(readLocalJson(FIXTURE_PATH), "fixture");
+             CurlHttpClient http;
+             SolarApiClient api(http);
+             std::istringstream input(
+                 "11\n1\n" NETWORK_SCENARIO_PATH "\n1\n2\n"
+                 FIXTURE_WITHOUT_MARS_PATH "\n11\n2\n9\n");
+             std::ostringstream output;
+             TerminalUI(catalog, api, input, output).run();
+             const auto text = output.str();
+             const auto loaded = text.find("Rede carregada: 3 vértices.");
+             const auto discarded = text.find("Rede descartada:", loaded);
+             check(loaded != std::string::npos && discarded != std::string::npos &&
+                       text.find("Nenhum cenário de rede carregado.", discarded) !=
+                           std::string::npos,
+                   "recarga descarta a rede e impede a visualização do cenário antigo");
+             check(catalog.find("terre") && catalog.find("lune") && !catalog.find("mars"),
+                   "catálogo final preserva os IDs comuns e exclui Marte");
          }});
     tests.push_back(
         {"Dijkstra caminho direto e alternativa mais barata", [] {
