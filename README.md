@@ -40,21 +40,24 @@ Para ver cada grupo de testes, use `(cd "$build_dir" && ctest --verbose)`. O CTe
 "$build_dir/missoes" --json tests/fixtures/bodies.json
 ```
 
-O arquivo de fixture contém um pequeno conjunto didático, com um corpo sintético para testar ausência de informações. Ele não representa a coleção atual inteira da API e não é apresentado como aquisição dinâmica.
+Todos os valores físicos de `tests/fixtures/bodies.json` são sintéticos. A gravidade, o raio médio, a massa, o semieixo maior e a temperatura foram definidos para testes e demonstrações locais. Os IDs, nomes e categorias de Terra, Marte e Lua mantêm a compatibilidade com as consultas e os cenários. O registro fictício `unknown` exercita a distinção entre zero e dados ausentes.
 
-A fixture `tests/fixtures/bodies-without-mars.json` foi escrita para testar a recarga sem Marte. Os custos, capacidades e atividades em `scenarios/` são exemplos didáticos definidos pelo projeto. O histórico da fixture principal registra a inclusão do arquivo junto com os testes, sem apontar a origem de cada valor físico. O provedor publica o software da API sob licença MIT. A documentação consultada não esclarece as condições de redistribuição da base servida pelo endpoint. [Licença do software](https://github.com/systeme-solaire/api-rest/blob/master/LICENSE) · [Documentação do provedor](https://api.le-systeme-solaire.net/en/)
+A fixture `tests/fixtures/bodies-without-mars.json` testa a recarga sem Marte. Os custos, capacidades e atividades em `scenarios/` são exemplos didáticos definidos pelo projeto. A opção `1 → 1` carrega os registros e os atributos devolvidos pela API real na hora da consulta.
 
 ## Configuração segura da API
 
-Obtenha um token em https://api.le-systeme-solaire.net/generatekey.html. Em Bash, a entrada abaixo não ecoa o valor nem o coloca no histórico como texto literal:
+Obtenha um token e execute o bloco abaixo na mesma sessão Bash usada para compilar. A leitura oculta o valor e a variável fica restrita ao subshell. [Página de emissão de chaves](https://api.le-systeme-solaire.net/generatekey.html)
 
 ```bash
-read -r -s -p 'SOLAR_API_KEY: ' SOLAR_API_KEY
-printf '\n'
-export SOLAR_API_KEY
-"$build_dir/missoes"
-unset SOLAR_API_KEY
+(
+  read -r -s -p 'SOLAR_API_KEY: ' SOLAR_API_KEY || exit 1
+  printf '\n'
+  export SOLAR_API_KEY
+  "$build_dir/missoes"
+)
 ```
+
+Escolha `1 → 1` e confira `Fonte: API dinâmica` e a quantidade de registros carregados. Use `2 → terre` para consultar a Terra no catálogo.
 
 O programa lê a variável somente ao carregar a API. Não imprime cabeçalhos, token nem corpo bruto de erros HTTP. A opção local funciona sem chave. `.env`, chaves e diretórios de segredos estão ignorados; o programa não lê `.env` automaticamente. Nunca versionar credenciais.
 
@@ -71,7 +74,7 @@ A escolha se justifica pela diversidade de planetas, luas, planetas anões, aste
 | `GET /rest/bodies/` | Aquisição da coleção pelo programa |
 | `GET /rest/bodies/terre` | Exemplo validado e documentado; consultas do programa após a carga são locais |
 
-O cabeçalho é `Authorization: Bearer <token>`. Exemplo sem inserir a chave literalmente no comando nem no argumento de cabeçalho do processo curl:
+O cabeçalho é `Authorization: Bearer <token>`. Para consultar diretamente, substitua a execução de `"$build_dir/missoes"` no subshell acima pelo comando abaixo. A chave é lida pelo curl via entrada padrão.
 
 ```bash
 printf 'Authorization: Bearer %s\n' "$SOLAR_API_KEY" |
@@ -81,7 +84,7 @@ printf 'Authorization: Bearer %s\n' "$SOLAR_API_KEY" |
 
 Para consultar o exemplo individual, troque a URL por `https://api.le-systeme-solaire.net/rest/bodies/terre`. A aplicação não depende desse segundo endpoint para consultas locais.
 
-Exemplo reduzido da coleção:
+Exemplo do formato da coleção com os valores sintéticos de Terra na fixture local.
 
 ```json
 {
@@ -90,11 +93,11 @@ Exemplo reduzido da coleção:
     "englishName": "Earth",
     "bodyType": "Planet",
     "isPlanet": true,
-    "gravity": 9.80665,
-    "meanRadius": 6371.0084,
-    "mass": {"massValue": 5.97237, "massExponent": 24},
-    "semimajorAxis": 149598023,
-    "avgTemp": 288
+    "gravity": 10,
+    "meanRadius": 6000,
+    "mass": {"massValue": 6, "massExponent": 24},
+    "semimajorAxis": 150000000,
+    "avgTemp": 290
   }]
 }
 ```
@@ -140,7 +143,7 @@ Massa é mantida em notação científica, sem expandir potências desnecessaria
 | `scenarios/solar-network-multiple-groups.json` | Cenário didático com dois componentes fortes |
 | `TerminalUI`, `main.cpp` | Menu, leitura e apresentação |
 | `tests/tests.cpp` | Suíte sem dependência de rede |
-| `tests/fixtures/bodies.json` | Entrada local de teste |
+| `tests/fixtures/bodies.json` | Entrada local de teste com atributos físicos sintéticos |
 
 A libcurl é encapsulada por um contrato simples que permite substituir o transporte por um cliente simulado nos testes. Não há dependência de framework de testes.
 
@@ -421,7 +424,7 @@ Execute `"$build_dir/missoes" --json tests/fixtures/bodies.json`. Em `11 → 1`,
 
 Em **21/11/2026**, duas compilações limpas em modo Debug com GCC 16.2.1, CMake 4.3.0 e libcurl 8.21.0 passaram no CTest. Uma usou nlohmann-json 3.12.0 e a outra usou a versão mínima 3.6.0, selecionada na configuração com `-Dnlohmann_json_DIR=/caminho/para/o/diretorio/do/config`. Em cada compilação, o CTest executou uma suíte com **58 grupos aprovados**. A sessão local do menu também passou com o título atualizado.
 
-Na revisão de entrega, uma compilação limpa em modo Debug com nlohmann-json 3.12.0 passou no CTest com **60 grupos aprovados**. Os dois novos grupos cobrem o orçamento do guloso na fronteira de arredondamento e o descarte da rede quando uma recarga remove um de seus vértices. As opções 1 a 11 foram conferidas pelo menu, com dados locais e com a mensagem de chave ausente na aquisição pela API.
+Na revisão de entrega, uma compilação limpa em modo Debug com nlohmann-json 3.12.0 e a fixture sintética passou no CTest com **60 grupos aprovados**. A suíte inclui a regressão de orçamento do guloso na fronteira de arredondamento e o descarte da rede quando uma recarga remove um de seus vértices. As opções 1 a 11 foram conferidas pelo menu, com dados locais e com a mensagem de chave ausente na aquisição pela API.
 
 A suíte cobre modelo, JSON, HTTP simulado, Hash, catálogo e regressões do menu. Os testes da Trie e da Árvore B verificam consultas, remoção, entradas inválidas e recarga do catálogo. A programação dinâmica é comparada com enumeração exaustiva em 308 combinações de candidatos, orçamento e limite. Os testes de rede cobrem o carregamento, caminhos inalcançáveis, ciclos de dependência, florestas de infraestrutura, reajuste de fluxo e igualdade com o corte mínimo. Os testes de Kosaraju comparam a partição obtida com a alcançabilidade mútua em todos os 512 grafos direcionados de três vértices, incluindo laços.
 
@@ -431,11 +434,11 @@ Use o arquivo `tests/fixtures/bodies.json` conforme as instruções de compilaç
 
 | Opção e entrada | Resultado |
 |---|---|
-| `2`, ID `mars` | A Hash retorna Mars. |
+| `2`, ID `mars` | A Hash retorna Mars com gravidade sintética de 3,5 m/s² e raio de 3.000 km. |
 | `3 → 1`, trecho `art` | A varredura encontra Earth. |
 | `3 → 3`, nome `eArTh` e `3 → 4`, prefixo `Mo` | A Trie encontra Earth e Moon, respectivamente, e mostra 6 e 5 nós visitados. |
 | `3 → 2`, `gravity`, limites 1 e 4, depois `7` | A Árvore B encontra Moon e Mars. O índice de gravidade mostra altura 2 e uma divisão. |
-| `8` e `10`, orçamento 40 e limite 2 | Os dois planejadores selecionam Lua e Marte, com custo total de aproximadamente 35,12 e benefício de 20,61. A suíte também verifica o caso sintético em que o benefício da programação dinâmica é 18 e o do guloso é 12. |
+| `8` e `10`, orçamento 40 e limite 2 | Os dois planejadores selecionam Lua e Marte, com custo total de aproximadamente 34,87 e benefício de 20,54. A suíte também verifica o caso sintético em que o benefício da programação dinâmica é 18 e o do guloso é 12. |
 | `11 → 1`, arquivo `scenarios/solar-network.json`, depois `11 → 2` | Carrega três vértices e mostra a rota direta Terra → Marte com custo 8. |
 | `11 → 3`, origem `terre` e destino `mars` | Dijkstra encontra Terra → Lua → Marte com custo 6. |
 | `11 → 4` e `11 → 5` | Kahn ordena `prepare → relay → survey`. Kruskal seleciona duas ligações com custo total 8. |
