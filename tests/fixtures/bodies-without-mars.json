@@ -1,0 +1,6 @@
+{
+  "bodies": [
+    {"id": "terre", "englishName": "Earth"},
+    {"id": "lune", "englishName": "Moon"}
+  ]
+}

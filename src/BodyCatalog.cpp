@@ -3,8 +3,15 @@
 #include <cctype>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 namespace cronicas {
 namespace {
+constexpr std::array numericFields{
+    std::pair{"gravity", &CelestialBody::gravity},
+    std::pair{"meanRadius", &CelestialBody::meanRadius},
+    std::pair{"avgTemp", &CelestialBody::avgTemp},
+};
+
 std::string lower(std::string text) {
     for (auto& c : text)
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -25,12 +32,26 @@ LoadSummary BodyCatalog::load(const ParseResult& parsed,
         else
             ++summary.updated;
     }
+    auto nameIndex = makeTrieIndex();
+    decltype(numericIndexes_) numericIndexes;
+    for (auto& index : numericIndexes) index = makeBTreeIndex();
+    for (const auto* body : replacement.elements()) {
+        nameIndex->insert(lower(displayName(*body)), body->id);
+        for (size_t i = 0; i < numericFields.size(); ++i) {
+            const auto& value = body->*numericFields[i].second;
+            if (value) numericIndexes[i]->insert(*value, body->id);
+        }
+    }
+
     std::string newSource = source;
     table_ = std::move(replacement);
+    nameIndex_ = std::move(nameIndex);
+    numericIndexes_ = std::move(numericIndexes);
     source_.swap(newSource);
     return summary;
 }
 std::vector<const CelestialBody*> BodyCatalog::select(
+
     const std::function<bool(const CelestialBody&)>& predicate) const {
     auto elements = table_.elements();
     elements.erase(std::remove_if(elements.begin(), elements.end(),
@@ -50,6 +71,25 @@ std::vector<const CelestialBody*> BodyCatalog::searchName(
         return lower(displayName(b)).find(needle) != std::string::npos;
     });
 }
+std::vector<const CelestialBody*> BodyCatalog::resolveIds(
+    const std::vector<std::string>& ids) const {
+    std::vector<const CelestialBody*> bodies;
+    bodies.reserve(ids.size());
+    for (const auto& id : ids) {
+        if (const auto* body = find(id)) bodies.push_back(body);
+    }
+    return bodies;
+}
+std::vector<const CelestialBody*> BodyCatalog::searchNameExact(
+    const std::string& text) const {
+    if (!nameIndex_) return {};
+    return resolveIds(nameIndex_->exact(lower(text)));
+}
+std::vector<const CelestialBody*> BodyCatalog::searchNamePrefix(
+    const std::string& text) const {
+    if (!nameIndex_) return {};
+    return resolveIds(nameIndex_->prefix(lower(text)));
+}
 std::vector<const CelestialBody*> BodyCatalog::filterType(
     const std::string& type) const {
     const auto target = lower(type);
@@ -64,19 +104,30 @@ std::vector<const CelestialBody*> BodyCatalog::filterRange(
     if (!std::isfinite(minimum) || !std::isfinite(maximum) || minimum < 0 ||
         minimum > maximum)
         throw std::invalid_argument("Intervalo inválido");
-    std::optional<double> CelestialBody::* member = nullptr;
-    if (field == "gravity")
-        member = &CelestialBody::gravity;
-    else if (field == "meanRadius")
-        member = &CelestialBody::meanRadius;
-    else if (field == "avgTemp")
-        member = &CelestialBody::avgTemp;
-    else
+
+    const auto attribute = std::find_if(
+        numericFields.begin(), numericFields.end(),
+        [&](const auto& entry) { return field == entry.first; });
+    if (attribute == numericFields.end())
         throw std::invalid_argument(
             "Atributo deve ser gravity, meanRadius ou avgTemp");
-    return select([&](const auto& b) {
-        const auto& value = b.*member;
-        return value && *value >= minimum && *value <= maximum;
-    });
+
+    const auto& index = numericIndexes_[attribute - numericFields.begin()];
+    if (!index) return {};
+    auto ids = minimum == maximum ? index->exact(minimum)
+                                  : index->range(minimum, maximum);
+    std::sort(ids.begin(), ids.end());
+    return resolveIds(ids);
+}
+std::array<NumericIndexStatistics, 3> BodyCatalog::numericIndexStatistics() const {
+    std::array<NumericIndexStatistics, 3> statistics{};
+    for (size_t i = 0; i < statistics.size(); ++i) {
+        statistics[i].field = numericFields[i].first;
+        if (const auto& index = numericIndexes_[i]) {
+            statistics[i].height = index->height();
+            statistics[i].splits = index->splits();
+        }
+    }
+    return statistics;
 }
 }  // namespace cronicas
